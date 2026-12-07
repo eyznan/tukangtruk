@@ -51,13 +51,46 @@
       gap: 0.75rem;
     }
 
+    .title-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.15rem;
+    }
+
     h1 {
       font-size: 1.25rem;
       font-weight: 700;
       letter-spacing: -0.02em;
     }
 
-    .upload-btn {
+    .sync-status {
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    .sync-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #94a3b8;
+      display: inline-block;
+    }
+
+    .sync-dot.live {
+      background: #16a34a;
+      box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.15);
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+    }
+
+    .action-btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -73,7 +106,7 @@
       white-space: nowrap;
     }
 
-    .upload-btn:active {
+    .action-btn:active {
       background: #f1f5f9;
     }
 
@@ -126,6 +159,10 @@
       overflow-x: auto;
       padding-bottom: 0.25rem;
       scrollbar-width: thin;
+    }
+
+    .filter-row.hidden {
+      display: none;
     }
 
     .filter-btn {
@@ -272,13 +309,14 @@
       font-weight: 600;
     }
 
-    .status-done { background: #dcfce7; color: #166534; }
-    .status-progress { background: #dbeafe; color: #1e40af; }
+    .status-done, .prio-low { background: #dcfce7; color: #166534; }
+    .status-progress, .prio-medium { background: #dbeafe; color: #1e40af; }
     .status-open { background: #fef3c7; color: #92400e; }
+    .prio-high { background: #fee2e2; color: #991b1b; }
 
     .checkbox-btn {
-      width: 22px;
-      height: 22px;
+      width: 20px;
+      height: 20px;
       cursor: pointer;
       accent-color: var(--accent);
     }
@@ -294,15 +332,9 @@
     }
 
     @media (max-width: 768px) {
-      body {
-        padding: 0.75rem;
-      }
-      .table-card {
-        display: none;
-      }
-      .mobile-list {
-        display: flex;
-      }
+      body { padding: 0.75rem; }
+      .table-card { display: none; }
+      .mobile-list { display: flex; }
     }
 
     @media (min-width: 769px) {
@@ -311,9 +343,7 @@
         justify-content: space-between;
         align-items: center;
       }
-      .sheet-tabs {
-        width: 320px;
-      }
+      .sheet-tabs { width: 320px; }
       .panel {
         flex-direction: row;
         flex-wrap: wrap;
@@ -326,9 +356,7 @@
         padding-bottom: 0;
         flex: 1;
       }
-      .search-input {
-        width: 260px;
-      }
+      .search-input { width: 260px; }
     }
   </style>
 </head>
@@ -337,22 +365,31 @@
 <div class="container">
   <header>
     <div class="header-top">
-      <h1>Transporter & To_Do_List</h1>
-      <label class="upload-btn">
-        Load CSV
-        <input type="file" id="csvFileInput" accept=".csv">
-      </label>
+      <div class="title-group">
+        <h1>Tukang Truk</h1>
+        <div class="sync-status">
+          <span class="sync-dot" id="syncDot"></span>
+          <span id="syncText">Connecting to Sheets...</span>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button class="action-btn" id="syncNowBtn">↻ Sync</button>
+        <label class="action-btn">
+          Load CSV
+          <input type="file" id="csvFileInput" accept=".csv">
+        </label>
+      </div>
     </div>
 
     <div class="sheet-tabs" role="tablist">
-      <button class="tab-btn active" id="tabShipments" data-sheet="shipments">Shipments</button>
+      <button class="tab-btn active" id="tabUpdateLog" data-sheet="update_log">Update_Log</button>
       <button class="tab-btn" id="tabTodo" data-sheet="todo">To_Do_List</button>
     </div>
   </header>
 
   <section class="panel">
     <div class="filter-row" id="transporterFilters"></div>
-    <input type="text" id="searchInput" class="search-input" placeholder="Search...">
+    <input type="text" id="searchInput" class="search-input" placeholder="Search vehicle, detail, task...">
   </section>
 
   <section class="table-card">
@@ -366,21 +403,20 @@
 </div>
 
 <script>
-  /**
-   * Set your CSV URLs here (published Google Sheets CSV links or repo CSV files such as "./shipments.csv" and "./todo.csv").
-   */
-  const SHIPMENTS_CSV_URL = "";
-  const TODO_CSV_URL = "";
+  // Paste your deployed Google Apps Script Web App URL here
+  const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbzyMAMvZWk0m7DvMB3FuBeAwvaE3jLyEH6MP84M0aF5gwO2V7JeMkWGrqJPtywYuIVq/exec";
+  const POLL_INTERVAL_MS = 15000; // Auto-sync every 15 seconds
 
   const TRANSPORTERS = [
     "AKN", "ESA", "KDP", "MBJ", "MSA", "SPU",
     "SPS", "STLI", "TJ", "TFT", "DC LPN", "DC CBN"
   ];
 
-  let shipmentsData = [];
+  let updateLogData = [];
   let todoListData = [];
+  let isSyncing = false;
 
-  let activeSheet = "shipments";
+  let activeSheet = "update_log";
   let activeTransporter = "ALL";
   let searchQuery = "";
 
@@ -389,14 +425,21 @@
   const tableBody = document.getElementById("tableBody");
   const mobileList = document.getElementById("mobileList");
   const searchInput = document.getElementById("searchInput");
+  const syncDot = document.getElementById("syncDot");
+  const syncText = document.getElementById("syncText");
 
   function getActiveRows() {
-    return activeSheet === "shipments" ? shipmentsData : todoListData;
+    return activeSheet === "update_log" ? updateLogData : todoListData;
   }
 
   function renderFilterButtons() {
-    const source = getActiveRows();
-    const extraCodes = source
+    if (activeSheet === "todo") {
+      filterContainer.classList.add("hidden");
+      return;
+    }
+    filterContainer.classList.remove("hidden");
+
+    const extraCodes = updateLogData
       .map(r => String(r.transporter || "").trim().toUpperCase())
       .filter(Boolean);
     const list = ["ALL", ...new Set([...TRANSPORTERS, ...extraCodes])];
@@ -415,8 +458,12 @@
     });
   }
 
-  function formatStatusBadge(val) {
+  function formatBadge(key, val) {
     const lower = String(val).toLowerCase();
+    if (key === "priority") {
+      const cls = lower === "high" ? "prio-high" : lower === "low" ? "prio-low" : "prio-medium";
+      return `<span class="badge ${cls}">${val}</span>`;
+    }
     const cls = lower.includes("deliv") || lower.includes("done") || lower.includes("complet")
       ? "status-done"
       : lower.includes("pend") || lower.includes("open")
@@ -430,20 +477,20 @@
     if (!rows.length) {
       tableHead.innerHTML = "";
       tableBody.innerHTML = "";
-      mobileList.innerHTML = `<div class="empty-state">No data loaded for <strong>${activeSheet === "shipments" ? "Shipments" : "To_Do_List"}</strong>. Set a CSV URL in the script or click <strong>Load CSV</strong>.</div>`;
+      mobileList.innerHTML = `<div class="empty-state">No data loaded for <strong>${activeSheet === "update_log" ? "Update_Log" : "To_Do_List"}</strong>.</div>`;
       return;
     }
 
     const filtered = rows.filter(row => {
       const t = String(row.transporter || "").trim().toUpperCase();
-      const matchTransporter = activeTransporter === "ALL" || t === activeTransporter;
-      const matchSearch = Object.values(row).some(v =>
-        String(v).toLowerCase().includes(searchQuery.toLowerCase())
-      );
+      const matchTransporter = activeSheet === "todo" || activeTransporter === "ALL" || t === activeTransporter;
+      const matchSearch = Object.entries(row)
+        .filter(([k]) => k !== "rowNumber")
+        .some(([, v]) => String(v).toLowerCase().includes(searchQuery.toLowerCase()));
       return matchTransporter && matchSearch;
     });
 
-    const headers = Object.keys(rows[0]);
+    const headers = Object.keys(rows[0]).filter(h => h !== "rowNumber");
 
     tableHead.innerHTML = `<tr>${headers.map(h => `<th>${h.replace(/_/g, " ")}</th>`).join("")}</tr>`;
 
@@ -453,31 +500,35 @@
       return;
     }
 
-    tableBody.innerHTML = filtered.map((row, idx) => {
+    tableBody.innerHTML = filtered.map((row) => {
       return `<tr>${headers.map(key => {
         const val = row[key];
         if (key === "transporter") {
           return `<td><span class="transporter-tag">${val}</span></td>`;
         }
-        if (key === "status") {
-          return `<td>${formatStatusBadge(val)}</td>`;
+        if (key === "status" || key === "priority") {
+          return `<td>${formatBadge(key, val)}</td>`;
         }
         if (typeof val === "boolean") {
-          return `<td><input type="checkbox" class="checkbox-btn" ${val ? "checked" : ""} onchange="toggleTodoDone(${idx}, this.checked)"></td>`;
+          return `<td><input type="checkbox" class="checkbox-btn" ${val ? "checked" : ""} onchange="toggleTodoDone(${row.rowNumber}, this.checked)"></td>`;
         }
         return `<td>${val ?? ""}</td>`;
       }).join("")}</tr>`;
     }).join("");
 
     mobileList.innerHTML = filtered.map((row, idx) => {
-      const primaryTitle = row.do_number || row.task_id || row.task || `Row ${idx + 1}`;
+      const primaryTitle = row.no_vehicle || row.task || `Row ${idx + 1}`;
+      const headerBadge = activeSheet === "update_log"
+        ? `<span class="transporter-tag">${row.transporter || "-"}</span>`
+        : formatBadge("priority", row.priority || "Medium");
+
       const fieldsHtml = headers
-        .filter(k => k !== "transporter")
+        .filter(k => k !== "transporter" && k !== "no_vehicle" && k !== "task")
         .map(k => {
           let displayVal = row[k] ?? "";
-          if (k === "status") displayVal = formatStatusBadge(displayVal);
+          if (k === "status" || k === "priority") displayVal = formatBadge(k, displayVal);
           if (typeof row[k] === "boolean") {
-            displayVal = `<input type="checkbox" class="checkbox-btn" ${row[k] ? "checked" : ""} onchange="toggleTodoDone(${idx}, this.checked)">`;
+            displayVal = `<input type="checkbox" class="checkbox-btn" ${row[k] ? "checked" : ""} onchange="toggleTodoDone(${row.rowNumber}, this.checked)">`;
           }
           return `
             <div class="mobile-field">
@@ -491,7 +542,7 @@
         <article class="mobile-card">
           <div class="mobile-card-header">
             <span class="mobile-title">${primaryTitle}</span>
-            <span class="transporter-tag">${row.transporter || "-"}</span>
+            ${headerBadge}
           </div>
           ${fieldsHtml}
         </article>
@@ -499,12 +550,59 @@
     }).join("");
   }
 
-  window.toggleTodoDone = function(index, checked) {
-    if (todoListData[index]) {
-      todoListData[index].done = checked;
+  window.toggleTodoDone = async function(rowNumber, checked) {
+    const item = todoListData.find(t => t.rowNumber === rowNumber);
+    if (item) {
+      item.done = checked;
+      item.status = checked ? "Done" : "Pending";
       renderView();
     }
+
+    if (!WEB_APP_URL || WEB_APP_URL === "YOUR_DEPLOYED_WEB_APP_URL" || !rowNumber) return;
+
+    try {
+      syncText.textContent = "Saving status...";
+      await fetch(WEB_APP_URL, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "text/plain" },
+        body: JSON.stringify({ action: "toggleTodo", rowNumber, done: checked })
+      });
+      setTimeout(syncFromSheets, 1200);
+    } catch (err) {
+      syncText.textContent = "Failed to update Sheet";
+    }
   };
+
+  async function syncFromSheets() {
+    if (isSyncing) return;
+    if (!WEB_APP_URL || WEB_APP_URL === "YOUR_DEPLOYED_WEB_APP_URL") {
+      syncDot.classList.remove("live");
+      syncText.textContent = "Set WEB_APP_URL in script to enable live sync";
+      return;
+    }
+
+    isSyncing = true;
+    try {
+      const res = await fetch(`${WEB_APP_URL}?t=${Date.now()}`);
+      if (!res.ok) throw new Error("HTTP error");
+      const data = await res.json();
+
+      updateLogData = Array.isArray(data.logs) ? data.logs : [];
+      todoListData = Array.isArray(data.todos) ? data.todos : [];
+
+      syncDot.classList.add("live");
+      syncText.textContent = `Live • Updated ${data.updatedAt || new Date().toLocaleTimeString()}`;
+
+      renderFilterButtons();
+      renderView();
+    } catch (err) {
+      syncDot.classList.remove("live");
+      syncText.textContent = "Sync error — retrying...";
+    } finally {
+      isSyncing = false;
+    }
+  }
 
   document.querySelectorAll(".tab-btn").forEach(btn => {
     btn.addEventListener("click", () => {
@@ -519,6 +617,13 @@
   searchInput.addEventListener("input", (e) => {
     searchQuery = e.target.value;
     renderView();
+  });
+
+  document.getElementById("syncNowBtn").addEventListener("click", syncFromSheets);
+
+  // Pause polling while tab is hidden, sync immediately when returning
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) syncFromSheets();
   });
 
   function parseCSV(text) {
@@ -547,7 +652,7 @@
     reader.onload = (ev) => {
       const parsed = parseCSV(ev.target.result);
       if (!parsed.length) return;
-      if (activeSheet === "shipments") shipmentsData = parsed;
+      if (activeSheet === "update_log") updateLogData = parsed;
       else todoListData = parsed;
       renderFilterButtons();
       renderView();
@@ -555,24 +660,12 @@
     reader.readAsText(file);
   });
 
-  async function init() {
-    if (SHIPMENTS_CSV_URL) {
-      try {
-        const res = await fetch(SHIPMENTS_CSV_URL);
-        if (res.ok) shipmentsData = parseCSV(await res.text());
-      } catch (_) {}
-    }
-    if (TODO_CSV_URL) {
-      try {
-        const res = await fetch(TODO_CSV_URL);
-        if (res.ok) todoListData = parseCSV(await res.text());
-      } catch (_) {}
-    }
-    renderFilterButtons();
-    renderView();
-  }
-
-  init();
+  renderFilterButtons();
+  renderView();
+  syncFromSheets();
+  setInterval(() => {
+    if (!document.hidden) syncFromSheets();
+  }, POLL_INTERVAL_MS);
 </script>
 
 </body>
