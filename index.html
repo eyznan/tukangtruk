@@ -37,7 +37,6 @@
       margin: 0 auto;
     }
 
-    /* Header */
     header {
       display: flex;
       flex-direction: column;
@@ -82,7 +81,6 @@
       display: none;
     }
 
-    /* Sheet Tabs: Shipments vs To_Do_List */
     .sheet-tabs {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -110,7 +108,6 @@
       box-shadow: var(--shadow);
     }
 
-    /* Filter & Search Panel */
     .panel {
       background: var(--bg-surface);
       border: 1px solid var(--border-color);
@@ -165,7 +162,6 @@
       border-color: var(--accent);
     }
 
-    /* Desktop Table View */
     .table-card {
       background: var(--bg-surface);
       border: 1px solid var(--border-color);
@@ -206,7 +202,6 @@
       border-bottom: none;
     }
 
-    /* Smartphone Card List View */
     .mobile-list {
       display: none;
       flex-direction: column;
@@ -259,7 +254,6 @@
       word-break: break-word;
     }
 
-    /* Badges & Tags */
     .transporter-tag {
       display: inline-block;
       font-weight: 700;
@@ -299,7 +293,6 @@
       font-size: 0.875rem;
     }
 
-    /* Switch between table on desktop and cards on smartphones */
     @media (max-width: 768px) {
       body {
         padding: 0.75rem;
@@ -351,20 +344,17 @@
       </label>
     </div>
 
-    <!-- Sheet Switcher -->
     <div class="sheet-tabs" role="tablist">
       <button class="tab-btn active" id="tabShipments" data-sheet="shipments">Shipments</button>
       <button class="tab-btn" id="tabTodo" data-sheet="todo">To_Do_List</button>
     </div>
   </header>
 
-  <!-- Transporter Filter + Search -->
   <section class="panel">
     <div class="filter-row" id="transporterFilters"></div>
     <input type="text" id="searchInput" class="search-input" placeholder="Search...">
   </section>
 
-  <!-- Desktop Table -->
   <section class="table-card">
     <table>
       <thead id="tableHead"></thead>
@@ -372,14 +362,12 @@
     </table>
   </section>
 
-  <!-- Mobile Cards -->
   <section class="mobile-list" id="mobileList"></section>
 </div>
 
 <script>
   /**
-   * Optional GitHub Pages CSV URLs:
-   * Publish each sheet tab to CSV in Google Sheets or place CSV files in your repo.
+   * Set your CSV URLs here (published Google Sheets CSV links or repo CSV files such as "./shipments.csv" and "./todo.csv").
    */
   const SHIPMENTS_CSV_URL = "";
   const TODO_CSV_URL = "";
@@ -389,35 +377,8 @@
     "SPS", "STLI", "TJ", "TFT", "DC LPN", "DC CBN"
   ];
 
-  let shipmentsData = [
-    { do_number: "DO-261201", date: "2026-12-01", transporter: "AKN", route: "Cikarang -> Surabaya", truck: "B 9120 UXA", status: "Delivered" },
-    { do_number: "DO-261202", date: "2026-12-01", transporter: "ESA", route: "Jakarta -> Bandung", truck: "B 9482 KLA", status: "Delivered" },
-    { do_number: "DO-261203", date: "2026-12-02", transporter: "KDP", route: "Karawang -> Semarang", truck: "T 8831 DA", status: "In Transit" },
-    { do_number: "DO-261204", date: "2026-12-02", transporter: "MBJ", route: "Tangerang -> Lampung", truck: "B 9011 PQR", status: "In Transit" },
-    { do_number: "DO-261205", date: "2026-12-03", transporter: "MSA", route: "Bekasi -> Yogyakarta", truck: "B 9774 FGH", status: "Delivered" },
-    { do_number: "DO-261206", date: "2026-12-03", transporter: "SPU", route: "Surabaya -> Denpasar", truck: "L 8320 UV", status: "Delivered" },
-    { do_number: "DO-261207", date: "2026-12-04", transporter: "SPS", route: "Cibinong -> Cirebon", truck: "F 9102 GH", status: "Pending" },
-    { do_number: "DO-261208", date: "2026-12-04", transporter: "STLI", route: "Jakarta -> Palembang", truck: "B 9655 JKL", status: "In Transit" },
-    { do_number: "DO-261209", date: "2026-12-05", transporter: "TJ", route: "Semarang -> Solo", truck: "H 1844 BC", status: "Delivered" },
-    { do_number: "DO-261210", date: "2026-12-05", transporter: "TFT", route: "Cikarang -> Malang", truck: "B 9208 MNO", status: "In Transit" },
-    { do_number: "DO-261211", date: "2026-12-06", transporter: "DC LPN", route: "DC LPN -> Metro", truck: "BE 8112 AA", status: "Delivered" },
-    { do_number: "DO-261212", date: "2026-12-06", transporter: "DC CBN", route: "DC CBN -> Bogor", truck: "F 8449 XY", status: "Delivered" }
-  ];
-
-  let todoListData = [
-    { task_id: "TD-01", transporter: "AKN", task: "Verify POD & signed surat jalan", due_date: "2026-12-08", done: false },
-    { task_id: "TD-02", transporter: "ESA", task: "Confirm morning gate-in schedule", due_date: "2026-12-08", done: true },
-    { task_id: "TD-03", transporter: "KDP", task: "Follow up transit update at Semarang", due_date: "2026-12-09", done: false },
-    { task_id: "TD-04", transporter: "MBJ", task: "Check ferry crossing booking status", due_date: "2026-12-09", done: false },
-    { task_id: "TD-05", transporter: "MSA", task: "Reconcile delivery invoice", due_date: "2026-12-10", done: true },
-    { task_id: "TD-06", transporter: "SPU", task: "Assign return unit for Denpasar route", due_date: "2026-12-10", done: false },
-    { task_id: "TD-07", transporter: "SPS", task: "Dispatch pending load to Cirebon", due_date: "2026-12-08", done: false },
-    { task_id: "TD-08", transporter: "STLI", task: "Update ETA for Palembang shipment", due_date: "2026-12-09", done: false },
-    { task_id: "TD-09", transporter: "TJ", task: "Archive completed DO documents", due_date: "2026-12-07", done: true },
-    { task_id: "TD-10", transporter: "TFT", task: "Confirm temperature & seal check", due_date: "2026-12-08", done: false },
-    { task_id: "TD-11", transporter: "DC LPN", task: "Audit outbound pallet count at DC LPN", due_date: "2026-12-08", done: false },
-    { task_id: "TD-12", transporter: "DC CBN", task: "Prep daily replenishment list at DC CBN", due_date: "2026-12-07", done: true }
-  ];
+  let shipmentsData = [];
+  let todoListData = [];
 
   let activeSheet = "shipments";
   let activeTransporter = "ALL";
@@ -469,7 +430,7 @@
     if (!rows.length) {
       tableHead.innerHTML = "";
       tableBody.innerHTML = "";
-      mobileList.innerHTML = `<div class="empty-state">No records available.</div>`;
+      mobileList.innerHTML = `<div class="empty-state">No data loaded for <strong>${activeSheet === "shipments" ? "Shipments" : "To_Do_List"}</strong>. Set a CSV URL in the script or click <strong>Load CSV</strong>.</div>`;
       return;
     }
 
@@ -484,7 +445,6 @@
 
     const headers = Object.keys(rows[0]);
 
-    // Render Desktop Table Header
     tableHead.innerHTML = `<tr>${headers.map(h => `<th>${h.replace(/_/g, " ")}</th>`).join("")}</tr>`;
 
     if (!filtered.length) {
@@ -493,8 +453,7 @@
       return;
     }
 
-    // Render Desktop Table Body
-    tableBody.innerHTML = filtered.map(row => {
+    tableBody.innerHTML = filtered.map((row, idx) => {
       return `<tr>${headers.map(key => {
         const val = row[key];
         if (key === "transporter") {
@@ -504,22 +463,21 @@
           return `<td>${formatStatusBadge(val)}</td>`;
         }
         if (typeof val === "boolean") {
-          return `<td><input type="checkbox" class="checkbox-btn" ${val ? "checked" : ""} onchange="toggleTodoDone('${row.task_id || ""}', this.checked)"></td>`;
+          return `<td><input type="checkbox" class="checkbox-btn" ${val ? "checked" : ""} onchange="toggleTodoDone(${idx}, this.checked)"></td>`;
         }
         return `<td>${val ?? ""}</td>`;
       }).join("")}</tr>`;
     }).join("");
 
-    // Render Smartphone Card List
-    mobileList.innerHTML = filtered.map(row => {
-      const primaryTitle = row.do_number || row.task_id || row.task || "Record";
+    mobileList.innerHTML = filtered.map((row, idx) => {
+      const primaryTitle = row.do_number || row.task_id || row.task || `Row ${idx + 1}`;
       const fieldsHtml = headers
         .filter(k => k !== "transporter")
         .map(k => {
           let displayVal = row[k] ?? "";
           if (k === "status") displayVal = formatStatusBadge(displayVal);
           if (typeof row[k] === "boolean") {
-            displayVal = `<input type="checkbox" class="checkbox-btn" ${row[k] ? "checked" : ""} onchange="toggleTodoDone('${row.task_id || ""}', this.checked)">`;
+            displayVal = `<input type="checkbox" class="checkbox-btn" ${row[k] ? "checked" : ""} onchange="toggleTodoDone(${idx}, this.checked)">`;
           }
           return `
             <div class="mobile-field">
@@ -541,15 +499,13 @@
     }).join("");
   }
 
-  window.toggleTodoDone = function(taskId, checked) {
-    const item = todoListData.find(r => String(r.task_id) === String(taskId));
-    if (item) {
-      item.done = checked;
+  window.toggleTodoDone = function(index, checked) {
+    if (todoListData[index]) {
+      todoListData[index].done = checked;
       renderView();
     }
   };
 
-  // Switch between Shipments and To_Do_List tabs
   document.querySelectorAll(".tab-btn").forEach(btn => {
     btn.addEventListener("click", () => {
       document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
@@ -560,13 +516,11 @@
     });
   });
 
-  // Search filter
   searchInput.addEventListener("input", (e) => {
     searchQuery = e.target.value;
     renderView();
   });
 
-  // CSV parser
   function parseCSV(text) {
     const lines = text.split(/\r?\n/).filter(l => l.trim() !== "");
     if (lines.length < 2) return [];
@@ -586,7 +540,6 @@
     });
   }
 
-  // Load local CSV into active sheet
   document.getElementById("csvFileInput").addEventListener("change", (e) => {
     const file = e.target.files[0];
     if (!file) return;
